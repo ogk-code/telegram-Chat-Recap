@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Recap</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.4/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background: #0F0F0F;
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .picker-screen {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            z-index: 200;
+        }
+
+        .picker-screen.hidden { display: none; }
+
+        .picker-title {
+            font-size: 3rem;
+            font-weight: 900;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, #fff 0%, rgba(255,255,255,0.7) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .picker-subtitle {
+            font-size: 1.2rem;
+            opacity: 0.7;
+            margin-bottom: 40px;
+            text-align: center;
+            max-width: 500px;
+            line-height: 1.6;
+        }
+
+        .picker-year {
+            font-size: 1.1rem;
+            margin-bottom: 30px;
+            padding: 12px 25px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .picker-year i { color: #667eea; }
+
+        .picker-btn {
+            padding: 20px 50px;
+            font-size: 1.3rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .picker-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 40px rgba(102, 126, 234, 0.4);
+        }
+
+        .picker-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .picker-btn i { font-size: 1.5rem; }
+
+        .picker-actions {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .picker-btn-secondary {
+            padding: 15px 30px;
+            font-size: 1rem;
+            font-weight: 600;
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .picker-btn-secondary:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        .error-message {
+            margin-top: 20px;
+            padding: 15px 25px;
+            background: rgba(255, 87, 87, 0.2);
+            border: 1px solid rgba(255, 87, 87, 0.5);
+            border-radius: 10px;
+            color: #ff5757;
+            display: none;
+        }
+
+        .loading {
+            display: none;
+            margin-top: 30px;
+            font-size: 1.1rem;
+            opacity: 0.8;
+        }
+
+        .loading i { animation: spin 1s linear infinite; }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 300;
+        }
+
+        .modal-overlay.active { display: flex; }
+
+        .modal {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            border-radius: 20px;
+            padding: 40px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .modal-title {
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+
+        .modal-close {
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: #fff;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: all 0.3s;
+        }
+
+        .modal-close:hover { background: rgba(255,255,255,0.2); }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+            opacity: 0.9;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 15px;
+            font-size: 1rem;
+            font-family: 'Montserrat', sans-serif;
+            background: rgba(255,255,255,0.1);
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 10px;
+            color: #fff;
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        .form-input:focus {
+            border-color: #667eea;
+            background: rgba(255,255,255,0.15);
+        }
+
+        .form-input::placeholder { color: rgba(255,255,255,0.4); }
+
+        .form-row {
+            display: flex;
+            gap: 15px;
+            align-items: flex-end;
+        }
+
+        .form-row .form-group { flex: 1; margin-bottom: 0; }
+
+        .form-btn {
+            padding: 15px 25px;
+            font-size: 1rem;
+            font-weight: 600;
+            font-family: 'Montserrat', sans-serif;
+            background: rgba(255,255,255,0.1);
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 10px;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+
+        .form-btn:hover { background: rgba(255,255,255,0.2); }
+
+        .form-textarea {
+            width: 100%;
+            min-height: 150px;
+            padding: 15px;
+            font-size: 0.9rem;
+            font-family: 'Montserrat', sans-serif;
+            background: rgba(255,255,255,0.1);
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 10px;
+            color: #fff;
+            outline: none;
+            resize: vertical;
+            transition: all 0.3s;
+        }
+
+        .form-textarea:focus {
+            border-color: #667eea;
+            background: rgba(255,255,255,0.15);
+        }
+
+        .form-hint {
+            font-size: 0.8rem;
+            opacity: 0.6;
+            margin-top: 8px;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .btn-primary {
+            flex: 1;
+            padding: 15px 30px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            font-family: 'Montserrat', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 10px;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary:hover { transform: scale(1.02); }
+
+        .btn-secondary {
+            padding: 15px 30px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            font-family: 'Montserrat', sans-serif;
+            background: rgba(255,255,255,0.1);
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 10px;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-secondary:hover { background: rgba(255,255,255,0.2); }
+
+        .recap-container {
+            width: 100%; height: 100%;
+            position: relative;
+            display: none;
+        }
+
+        .recap-container.active { display: block; }
+
+        .slide {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .slide.active { opacity: 1; visibility: visible; }
+
+        .slide-intro { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); }
+        .slide-messages { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .slide-media { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        .slide-users { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .slide-user1 { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .slide-user2 { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        .slide-forwards { background: linear-gradient(135deg, #a855f7 0%, #6366f1 100%); }
+        .slide-words { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+        .slide-time { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
+        .slide-finale { background: linear-gradient(135deg, #ff0844 0%, #ffb199 100%); }
+
+        .intro-year {
+            font-size: 12rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, #fff 0%, rgba(255,255,255,0.7) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1;
+        }
+
+        .intro-title { font-size: 2.5rem; font-weight: 700; margin-top: 20px; opacity: 0.95; }
+        .intro-chat { font-size: 1.5rem; margin-top: 15px; opacity: 0.8; display: flex; align-items: center; gap: 10px; }
+        .intro-chat i { color: #25D366; }
+
+        .big-number { font-size: 8rem; font-weight: 900; line-height: 1; text-shadow: 0 10px 40px rgba(0,0,0,0.3); }
+        .big-label { font-size: 2rem; font-weight: 600; margin-top: 20px; opacity: 0.9; }
+        .big-sublabel { font-size: 1.2rem; margin-top: 10px; opacity: 0.7; }
+        .slide-icon { font-size: 4rem; margin-bottom: 30px; opacity: 0.9; }
+
+        .stats-row { display: flex; gap: 40px; margin-top: 40px; flex-wrap: wrap; justify-content: center; }
+        .stat-item { text-align: center; min-width: 120px; }
+        .stat-number { font-size: 3rem; font-weight: 800; }
+        .stat-label { font-size: 0.9rem; opacity: 0.8; margin-top: 5px; }
+
+        .users-compare { display: flex; gap: 80px; align-items: flex-end; }
+        .user-bar { display: flex; flex-direction: column; align-items: center; gap: 15px; }
+        .user-bar-fill {
+            width: 120px;
+            border-radius: 20px 20px 0 0;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 20px;
+            min-height: 100px;
+        }
+        .user-bar-fill span { font-size: 1.5rem; font-weight: 700; }
+        .user-name { font-size: 1.2rem; font-weight: 600; }
+        .user-count { font-size: 0.9rem; opacity: 0.8; }
+
+        .words-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 900px; }
+        .word-item {
+            background: rgba(0,0,0,0.2);
+            padding: 10px 20px;
+            border-radius: 50px;
+            font-weight: 600;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+        .word-item.large { font-size: 1.4rem; padding: 12px 25px; }
+        .word-item.medium { font-size: 1.1rem; }
+        .word-item.small { font-size: 0.9rem; opacity: 0.8; }
+
+        .time-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; margin-top: 30px; }
+        .time-card {
+            background: rgba(0,0,0,0.2);
+            padding: 25px;
+            border-radius: 20px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+        .time-card i { font-size: 2rem; margin-bottom: 10px; opacity: 0.9; }
+        .time-value { font-size: 2rem; font-weight: 800; }
+        .time-label { font-size: 0.85rem; opacity: 0.7; margin-top: 5px; }
+
+        .nav-controls {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            z-index: 100;
+        }
+
+        .nav-btn {
+            width: 60px; height: 60px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            border: 2px solid rgba(255,255,255,0.3);
+            color: #fff;
+            font-size: 1.5rem;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .nav-btn:hover { background: rgba(255,255,255,0.3); transform: scale(1.1); }
+        .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        .progress-bar {
+            position: fixed;
+            top: 0; left: 0;
+            height: 4px;
+            background: rgba(255,255,255,0.9);
+            transition: width 0.5s ease;
+            z-index: 100;
+        }
+
+        .slide-counter { position: fixed; top: 30px; right: 30px; font-size: 1rem; opacity: 0.7; z-index: 100; }
+
+        .back-btn {
+            position: fixed;
+            top: 30px;
+            left: 30px;
+            padding: 10px 20px;
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 25px;
+            color: #fff;
+            font-size: 0.9rem;
+            cursor: pointer;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+        .back-btn:hover { background: rgba(255,255,255,0.3); }
+
+        .particles { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+        .particle { position: absolute; width: 10px; height: 10px; background: rgba(255,255,255,0.3); border-radius: 50%; }
+
+        .finale-title { font-size: 3.5rem; font-weight: 900; text-align: center; margin-bottom: 30px; }
+        .finale-stats { display: flex; gap: 40px; margin-top: 30px; flex-wrap: wrap; justify-content: center; }
+        .finale-stat { text-align: center; }
+        .finale-stat-num { font-size: 2.5rem; font-weight: 800; }
+        .finale-stat-label { font-size: 0.85rem; opacity: 0.8; }
+
+        .user-section-title { font-size: 1.8rem; font-weight: 700; margin-bottom: 30px; }
+
+        @media (max-width: 768px) {
+            .intro-year { font-size: 5rem; }
+            .big-number { font-size: 4rem; }
+            .stats-row { gap: 20px; }
+            .stat-number { font-size: 2rem; }
+            .users-compare { flex-direction: column; gap: 40px; }
+            .time-grid { grid-template-columns: 1fr; }
+            .finale-title { font-size: 2rem; }
+            .picker-title { font-size: 2rem; }
+            .modal { padding: 25px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="picker-screen" id="picker-screen">
+        <div class="picker-title">Chat Recap</div>
+        <div class="picker-subtitle" data-i18n="pickerSubtitle">
+            Select the folder with Telegram chat export.<br>
+            Export chat via Telegram Desktop:<br>
+            Chat settings → Export chat history → JSON
+        </div>
+        <div class="picker-year" id="picker-year">
+            <i class="fas fa-calendar"></i>
+            <span><span data-i18n="year">Year</span>: <strong id="year-display">2025</strong></span>
+        </div>
+        <button class="picker-btn" id="select-folder-btn">
+            <i class="fas fa-folder-open"></i>
+            <span data-i18n="selectFolder">Select folder</span>
+        </button>
+        <div class="picker-actions">
+            <button class="picker-btn-secondary" id="settings-btn">
+                <i class="fas fa-cog"></i>
+                <span data-i18n="settings">Settings</span>
+            </button>
+            <button class="picker-btn-secondary" id="lang-btn">
+                <i class="fas fa-globe"></i>
+                <span id="lang-display">EN</span>
+            </button>
+        </div>
+        <div class="error-message" id="error-message"></div>
+        <div class="loading" id="loading">
+            <i class="fas fa-spinner"></i> <span data-i18n="analyzing">Analyzing chat...</span>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="settings-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title"><i class="fas fa-cog"></i> <span data-i18n="settings">Settings</span></div>
+                <button class="modal-close" id="modal-close"><i class="fas fa-times"></i></button>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" data-i18n="yearForAnalysis">Year for analysis</label>
+                <input type="number" class="form-input" id="settings-year" min="2000" max="2100" value="2025">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" data-i18n="exportFolder">Export folder (optional)</label>
+                <div class="form-row">
+                    <div class="form-group">
+                        <input type="text" class="form-input" id="settings-folder" data-i18n-placeholder="selectFolderPlaceholder" placeholder="Select folder...">
+                    </div>
+                    <button class="form-btn" id="browse-folder-btn"><i class="fas fa-folder-open"></i></button>
+                </div>
+                <div class="form-hint" data-i18n="exportFolderHint">If specified, this folder will be used automatically</div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" data-i18n="stopWords">Stop words (comma separated)</label>
+                <textarea class="form-textarea" id="settings-stopwords" placeholder="the, a, an, is, are..."></textarea>
+                <div class="form-hint" data-i18n="stopWordsHint">These words will be excluded from word frequency statistics</div>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-secondary" id="reset-settings-btn" data-i18n="reset">Reset</button>
+                <button class="btn-primary" id="save-settings-btn" data-i18n="save">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="recap-container" id="recap-container">
+        <div class="progress-bar" id="progress"></div>
+        <div class="slide-counter"><span id="current-slide">1</span> / <span id="total-slides">10</span></div>
+        <button class="back-btn" id="back-btn"><i class="fas fa-arrow-left"></i> <span data-i18n="otherChat">Other chat</span></button>
+
+        <div id="slides-container"></div>
+
+        <div class="nav-controls">
+            <button class="nav-btn" id="prev-btn" disabled><i class="fas fa-chevron-left"></i></button>
+            <button class="nav-btn" id="next-btn"><i class="fas fa-chevron-right"></i></button>
+        </div>
+    </div>
+
+    <script>
+        const translations = {
+            en: {
+                pickerSubtitle: 'Select the folder with Telegram chat export.<br>Export chat via Telegram Desktop:<br>Chat settings → Export chat history → JSON',
+                year: 'Year',
+                selectFolder: 'Select folder',
+                settings: 'Settings',
+                analyzing: 'Analyzing chat...',
+                yearForAnalysis: 'Year for analysis',
+                exportFolder: 'Export folder (optional)',
+                selectFolderPlaceholder: 'Select folder...',
+                exportFolderHint: 'If specified, this folder will be used automatically',
+                stopWords: 'Stop words (comma separated)',
+                stopWordsHint: 'These words will be excluded from word frequency statistics',
+                reset: 'Reset',
+                save: 'Save',
+                otherChat: 'Other chat',
+                messagesFor: 'messages in',
+                perDay: '/day',
+                forwarded: 'forwarded',
+                youShared: 'You shared',
+                photos: 'photos',
+                voiceMessages: 'voice messages',
+                videoMessages: 'video circles',
+                stickers: 'stickers',
+                whoWroteMore: 'Who wrote more?',
+                messages: 'messages',
+                forwardedMessages: 'forwarded',
+                forwardedFrom: 'Forwarded from:',
+                topWords: 'Common favorite words',
+                whenYouChatted: 'When you chatted',
+                peakHour: 'peak hour',
+                activeDay: 'active day',
+                activeMonth: 'active month',
+                yourYearWas: 'Your {year} was<br>incredible!',
+                calls: 'calls',
+                Sunday: 'Sunday', Monday: 'Monday', Tuesday: 'Tuesday', Wednesday: 'Wednesday',
+                Thursday: 'Thursday', Friday: 'Friday', Saturday: 'Saturday',
+                Sun: 'Sun', Mon: 'Mon', Tue: 'Tue', Wed: 'Wed', Thu: 'Thu', Fri: 'Fri', Sat: 'Sat',
+                January: 'January', February: 'February', March: 'March', April: 'April',
+                May: 'May', June: 'June', July: 'July', August: 'August',
+                September: 'September', October: 'October', November: 'November', December: 'December'
+            },
+            ru: {
+                pickerSubtitle: 'Выберите папку с экспортом Telegram чата.<br>Экспортируйте чат через Telegram Desktop:<br>Настройки чата → Экспорт истории чата → JSON',
+                year: 'Год',
+                selectFolder: 'Выбрать папку',
+                settings: 'Настройки',
+                analyzing: 'Анализируем чат...',
+                yearForAnalysis: 'Год для анализа',
+                exportFolder: 'Папка с экспортом (опционально)',
+                selectFolderPlaceholder: 'Выберите папку...',
+                exportFolderHint: 'Если указана папка, она будет использоваться автоматически',
+                stopWords: 'Стоп-слова (через запятую)',
+                stopWordsHint: 'Эти слова будут исключены из статистики частых слов',
+                reset: 'Сбросить',
+                save: 'Сохранить',
+                otherChat: 'Другой чат',
+                messagesFor: 'сообщений за',
+                perDay: '/день',
+                forwarded: 'пересланных',
+                youShared: 'Вы поделились',
+                photos: 'фото',
+                voiceMessages: 'голосовых',
+                videoMessages: 'кружочков',
+                stickers: 'стикеров',
+                whoWroteMore: 'Кто писал больше?',
+                messages: 'сообщений',
+                forwardedMessages: 'пересланных',
+                forwardedFrom: 'От кого пересылали:',
+                topWords: 'Общие любимые слова',
+                whenYouChatted: 'Когда вы общались',
+                peakHour: 'пиковый час',
+                activeDay: 'активный день',
+                activeMonth: 'активный месяц',
+                yourYearWas: 'Ваш {year} был<br>невероятным!',
+                calls: 'звонков',
+                Sunday: 'Воскресенье', Monday: 'Понедельник', Tuesday: 'Вторник', Wednesday: 'Среда',
+                Thursday: 'Четверг', Friday: 'Пятница', Saturday: 'Суббота',
+                Sun: 'Вс', Mon: 'Пн', Tue: 'Вт', Wed: 'Ср', Thu: 'Чт', Fri: 'Пт', Sat: 'Сб',
+                January: 'Январь', February: 'Февраль', March: 'Март', April: 'Апрель',
+                May: 'Май', June: 'Июнь', July: 'Июль', August: 'Август',
+                September: 'Сентябрь', October: 'Октябрь', November: 'Ноябрь', December: 'Декабрь'
+            }
+        };
+
+        let currentLang = 'en';
+
+        function t(key, params = {}) {
+            let text = translations[currentLang][key] || translations['en'][key] || key;
+            for (const [k, v] of Object.entries(params)) {
+                text = text.replace(`{${k}}`, v);
+            }
+            return text;
+        }
+
+        function updateUI() {
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                el.innerHTML = t(key);
+            });
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                el.placeholder = t(key);
+            });
+            document.getElementById('lang-display').textContent = currentLang.toUpperCase();
+            document.documentElement.lang = currentLang;
+        }
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'en' ? 'ru' : 'en';
+            localStorage.setItem('chatRecapLang', currentLang);
+            updateUI();
+        }
+
+        const savedLang = localStorage.getItem('chatRecapLang');
+        if (savedLang && translations[savedLang]) {
+            currentLang = savedLang;
+        }
+
+        let appSettings = {
+            year: 2025,
+            exportFolder: '',
+            stopWords: []
+        };
+
+        async function loadSettings() {
+            try {
+                appSettings = await window.electronAPI.getSettings();
+                updateSettingsUI();
+            } catch (e) {
+                console.error('Failed to load settings:', e);
+            }
+        }
+
+        function updateSettingsUI() {
+            document.getElementById('year-display').textContent = appSettings.year;
+            document.getElementById('settings-year').value = appSettings.year;
+            document.getElementById('settings-folder').value = appSettings.exportFolder || '';
+            document.getElementById('settings-stopwords').value = appSettings.stopWords.join(', ');
+        }
+
+        async function saveSettingsFromUI() {
+            appSettings.year = parseInt(document.getElementById('settings-year').value) || 2025;
+            appSettings.exportFolder = document.getElementById('settings-folder').value.trim();
+            appSettings.stopWords = document.getElementById('settings-stopwords').value
+                .split(',')
+                .map(w => w.trim().toLowerCase())
+                .filter(w => w.length > 0);
+
+            await window.electronAPI.saveSettings(appSettings);
+            updateSettingsUI();
+        }
+
+        async function resetSettings() {
+            appSettings = await window.electronAPI.getDefaultSettings();
+            await window.electronAPI.saveSettings(appSettings);
+            updateSettingsUI();
+        }
+
+        const weekdayKeys = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const monthKeys = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+        function getWeekdayNames() {
+            return weekdayKeys.map(k => t(k));
+        }
+        function getMonthNames() {
+            return monthKeys.map(k => k ? t(k) : '');
+        }
+
+        function getDaysInYear(year) {
+            const now = new Date();
+            const isCurrentYear = now.getFullYear() === year;
+            if (isCurrentYear) {
+                const start = new Date(year, 0, 1);
+                return Math.floor((now - start) / (1000 * 60 * 60 * 24)) + 1;
+            }
+            return (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)) ? 366 : 365;
+        }
+
+        function createEmptyStats() {
+            const weekdayOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+            return {
+                messages: 0,
+                photos: 0,
+                voice_messages: 0,
+                voice_duration: 0,
+                video_messages: 0,
+                stickers: 0,
+                gifs: 0,
+                files: 0,
+                links: 0,
+                forwards: 0,
+                forwarded_from: {},
+                replies: 0,
+                words: {},
+                emojis: {},
+                message_lengths: [],
+                messages_by_hour: Array(24).fill(0),
+                messages_by_weekday: Object.fromEntries(weekdayOrder.map(d => [d, 0])),
+                messages_by_month: Object.fromEntries(monthKeys.slice(1).map(m => [m, 0])),
+                longest_message: { text: '', length: 0 },
+                calls: 0,
+                call_duration: 0
+            };
+        }
+
+        function extractText(msg) {
+            const text = msg.text;
+            if (!text) return '';
+            if (typeof text === 'string') return text;
+            if (Array.isArray(text)) {
+                return text.map(p => typeof p === 'string' ? p : (p.text || '')).join(' ');
+            }
+            return '';
+        }
+
+        function analyzeChat(data) {
+            const YEAR = appSettings.year;
+            const stopWords = new Set(appSettings.stopWords);
+            const DAYS = getDaysInYear(YEAR);
+
+            const messages = data.messages || [];
+            const chatName = data.name || 'Unknown';
+
+            const total = createEmptyStats();
+            total.total_messages = 0;
+            total.original_messages = 0;
+
+            const userStats = {};
+            const users = [];
+
+            for (const msg of messages) {
+                const dateStr = msg.date;
+                if (!dateStr) continue;
+
+                const dt = new Date(dateStr);
+                if (dt.getFullYear() !== YEAR) continue;
+
+                const msgType = msg.type || '';
+                const sender = msg.from || msg.actor || '';
+
+                if (sender && !userStats[sender]) {
+                    userStats[sender] = createEmptyStats();
+                    users.push(sender);
+                }
+
+                const weekday = weekdayKeys[dt.getDay()];
+                const month = monthKeys[dt.getMonth() + 1];
+                const hour = dt.getHours();
+
+                if (msgType === 'service' && msg.action === 'phone_call') {
+                    const duration = msg.duration_seconds || 0;
+                    total.calls++;
+                    total.call_duration += duration;
+                    if (sender && userStats[sender]) {
+                        userStats[sender].calls++;
+                        userStats[sender].call_duration += duration;
+                    }
+                    continue;
+                }
+
+                if (msgType !== 'message' || !sender) continue;
+
+                total.total_messages++;
+                const isForwarded = !!msg.forwarded_from;
+
+                total.messages_by_hour[hour]++;
+                total.messages_by_weekday[weekday]++;
+                total.messages_by_month[month]++;
+                userStats[sender].messages_by_hour[hour]++;
+                userStats[sender].messages_by_weekday[weekday]++;
+                userStats[sender].messages_by_month[month]++;
+
+                if (isForwarded) {
+                    total.forwards++;
+                    userStats[sender].forwards++;
+                    const fwdFrom = msg.forwarded_from;
+                    total.forwarded_from[fwdFrom] = (total.forwarded_from[fwdFrom] || 0) + 1;
+                    userStats[sender].forwarded_from[fwdFrom] = (userStats[sender].forwarded_from[fwdFrom] || 0) + 1;
+                } else {
+                    total.original_messages++;
+                    total.messages++;
+                    userStats[sender].messages++;
+
+                    if (msg.photo) {
+                        total.photos++;
+                        userStats[sender].photos++;
+                    }
+
+                    if (msg.file) {
+                        const mediaType = msg.media_type || '';
+                        if (mediaType.includes('voice')) {
+                            const duration = msg.duration_seconds || 0;
+                            total.voice_messages++;
+                            total.voice_duration += duration;
+                            userStats[sender].voice_messages++;
+                            userStats[sender].voice_duration += duration;
+                        } else if (mediaType.includes('video_message')) {
+                            total.video_messages++;
+                            userStats[sender].video_messages++;
+                        } else if (mediaType.includes('sticker')) {
+                            total.stickers++;
+                            userStats[sender].stickers++;
+                        } else if (mediaType.includes('animation')) {
+                            total.gifs++;
+                            userStats[sender].gifs++;
+                        } else {
+                            total.files++;
+                            userStats[sender].files++;
+                        }
+                    }
+
+                    if (msg.sticker_emoji) {
+                        total.stickers++;
+                        userStats[sender].stickers++;
+                    }
+
+                    const text = extractText(msg);
+                    if (text) {
+                        const len = text.length;
+                        total.message_lengths.push(len);
+                        userStats[sender].message_lengths.push(len);
+
+                        if (len > total.longest_message.length) {
+                            total.longest_message = {
+                                text: len > 200 ? text.substring(0, 200) + '...' : text,
+                                length: len,
+                                from: sender
+                            };
+                        }
+
+                        if (len > userStats[sender].longest_message.length) {
+                            userStats[sender].longest_message = {
+                                text: len > 200 ? text.substring(0, 200) + '...' : text,
+                                length: len
+                            };
+                        }
+
+                        if (text.toLowerCase().includes('http')) {
+                            total.links++;
+                            userStats[sender].links++;
+                        }
+
+                        const wordMatches = text.toLowerCase().match(/[а-яёa-z]{3,}/gi) || [];
+                        for (const word of wordMatches) {
+                            const w = word.toLowerCase();
+                            if (!stopWords.has(w)) {
+                                total.words[w] = (total.words[w] || 0) + 1;
+                                userStats[sender].words[w] = (userStats[sender].words[w] || 0) + 1;
+                            }
+                        }
+
+                        const emojiRegex = /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2702}-\u{27B0}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}]+/gu;
+                        const emojiMatches = text.match(emojiRegex) || [];
+                        for (const emoji of emojiMatches) {
+                            total.emojis[emoji] = (total.emojis[emoji] || 0) + 1;
+                            userStats[sender].emojis[emoji] = (userStats[sender].emojis[emoji] || 0) + 1;
+                        }
+                    }
+                }
+
+                if (msg.reply_to_message_id) {
+                    total.replies++;
+                    userStats[sender].replies++;
+                }
+            }
+
+            processStats(total, DAYS);
+            for (const sender of Object.keys(userStats)) {
+                processStats(userStats[sender], DAYS);
+            }
+
+            const sortedUsers = Object.entries(userStats)
+                .sort((a, b) => b[1].messages - a[1].messages)
+                .reduce((acc, [k, v]) => { acc[k] = v; return acc; }, {});
+
+            return {
+                year: YEAR,
+                chat_name: chatName,
+                users: users,
+                total: total,
+                by_user: sortedUsers
+            };
+        }
+
+        function processStats(stats, days) {
+            stats.words = Object.fromEntries(
+                Object.entries(stats.words).sort((a, b) => b[1] - a[1]).slice(0, 20)
+            );
+
+            stats.emojis = Object.fromEntries(
+                Object.entries(stats.emojis).sort((a, b) => b[1] - a[1]).slice(0, 10)
+            );
+
+            stats.forwarded_from = Object.fromEntries(
+                Object.entries(stats.forwarded_from).sort((a, b) => b[1] - a[1]).slice(0, 10)
+            );
+
+            stats.avg_message_length = stats.message_lengths.length > 0
+                ? Math.round(stats.message_lengths.reduce((a, b) => a + b, 0) / stats.message_lengths.length)
+                : 0;
+
+            stats.messages_per_day = (stats.messages / days).toFixed(1);
+
+            const maxHour = Math.max(...stats.messages_by_hour);
+            if (maxHour > 0) {
+                stats.most_active_hour = stats.messages_by_hour.indexOf(maxHour);
+                stats.most_active_hour_count = maxHour;
+            }
+
+            const weekdayEntries = Object.entries(stats.messages_by_weekday);
+            const maxWeekday = Math.max(...weekdayEntries.map(e => e[1]));
+            if (maxWeekday > 0) {
+                stats.most_active_weekday = weekdayEntries.find(e => e[1] === maxWeekday)[0];
+                stats.most_active_weekday_count = maxWeekday;
+            }
+
+            const monthEntries = Object.entries(stats.messages_by_month);
+            const maxMonth = Math.max(...monthEntries.map(e => e[1]));
+            if (maxMonth > 0) {
+                stats.most_active_month = monthEntries.find(e => e[1] === maxMonth)[0];
+                stats.most_active_month_count = maxMonth;
+            }
+        }
+
+        let currentSlide = 1;
+        let totalSlides = 10;
+        let stats = null;
+
+        const pickerScreen = document.getElementById('picker-screen');
+        const recapContainer = document.getElementById('recap-container');
+        const selectFolderBtn = document.getElementById('select-folder-btn');
+        const errorMessage = document.getElementById('error-message');
+        const loading = document.getElementById('loading');
+        const slidesContainer = document.getElementById('slides-container');
+        const progress = document.getElementById('progress');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const currentSlideEl = document.getElementById('current-slide');
+        const totalSlidesEl = document.getElementById('total-slides');
+        const backBtn = document.getElementById('back-btn');
+
+        const settingsModal = document.getElementById('settings-modal');
+        const settingsBtn = document.getElementById('settings-btn');
+        const modalClose = document.getElementById('modal-close');
+        const saveSettingsBtn = document.getElementById('save-settings-btn');
+        const resetSettingsBtn = document.getElementById('reset-settings-btn');
+        const browseFolderBtn = document.getElementById('browse-folder-btn');
+
+        settingsBtn.addEventListener('click', () => {
+            settingsModal.classList.add('active');
+        });
+
+        modalClose.addEventListener('click', () => {
+            settingsModal.classList.remove('active');
+        });
+
+        settingsModal.addEventListener('click', (e) => {
+            if (e.target === settingsModal) {
+                settingsModal.classList.remove('active');
+            }
+        });
+
+        saveSettingsBtn.addEventListener('click', async () => {
+            await saveSettingsFromUI();
+            settingsModal.classList.remove('active');
+        });
+
+        resetSettingsBtn.addEventListener('click', async () => {
+            await resetSettings();
+        });
+
+        browseFolderBtn.addEventListener('click', async () => {
+            const folder = await window.electronAPI.selectFolder();
+            if (folder) {
+                document.getElementById('settings-folder').value = folder;
+            }
+        });
+
+        selectFolderBtn.addEventListener('click', async () => {
+            errorMessage.style.display = 'none';
+            loading.style.display = 'block';
+            selectFolderBtn.disabled = true;
+
+            try {
+                let folderPath = appSettings.exportFolder;
+
+                if (!folderPath) {
+                    folderPath = await window.electronAPI.selectFolder();
+                    if (!folderPath) {
+                        loading.style.display = 'none';
+                        selectFolderBtn.disabled = false;
+                        return;
+                    }
+                }
+
+                const result = await window.electronAPI.analyzeChat(folderPath);
+                if (!result.success) {
+                    throw new Error(result.error);
+                }
+
+                stats = analyzeChat(result.data);
+                renderSlides();
+                showRecap();
+            } catch (err) {
+                errorMessage.textContent = err.message;
+                errorMessage.style.display = 'block';
+            } finally {
+                loading.style.display = 'none';
+                selectFolderBtn.disabled = false;
+            }
+        });
+
+        backBtn.addEventListener('click', () => {
+            recapContainer.classList.remove('active');
+            pickerScreen.classList.remove('hidden');
+            currentSlide = 1;
+        });
+
+        function showRecap() {
+            pickerScreen.classList.add('hidden');
+            recapContainer.classList.add('active');
+            currentSlide = 1;
+            updateProgress();
+            initSlideAnimation();
+        }
+
+        function renderSlides() {
+            const users = stats.users || [];
+            const user1 = users[0] || 'User 1';
+            const user2 = users[1] || 'User 2';
+            const total = stats.total;
+            const byUser = stats.by_user;
+            const user1Stats = byUser[user1];
+            const user2Stats = byUser[user2];
+            const originalTotal = total.messages || 1;
+            const user1Count = user1Stats?.messages || 0;
+            const user2Count = user2Stats?.messages || 0;
+            const user1Pct = Math.round(user1Count / originalTotal * 100);
+            const user2Pct = Math.round(user2Count / originalTotal * 100);
+
+            let slidesHTML = `
+                <div class="slide slide-intro active">
+                    <div class="particles" id="particles-1"></div>
+                    <div class="intro-year">${stats.year}</div>
+                    <div class="intro-title">Chat Recap</div>
+                    <div class="intro-chat">
+                        <i class="fab fa-telegram"></i>
+                        ${stats.chat_name}
+                    </div>
+                </div>
+
+                <div class="slide slide-messages">
+                    <i class="fas fa-comments slide-icon"></i>
+                    <div class="big-number" data-count="${total.messages}">0</div>
+                    <div class="big-label">${t('messagesFor')} ${stats.year}</div>
+                    <div class="big-sublabel">~${total.messages_per_day}${t('perDay')} + ${total.forwards.toLocaleString()} ${t('forwarded')}</div>
+                </div>
+
+                <div class="slide slide-media">
+                    <i class="fas fa-photo-film slide-icon"></i>
+                    <div class="big-label" style="margin-bottom: 30px;">${t('youShared')}</div>
+                    <div class="stats-row">
+                        <div class="stat-item">
+                            <div class="stat-number" data-count="${total.photos}">0</div>
+                            <div class="stat-label"><i class="fas fa-camera"></i> ${t('photos')}</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-number" data-count="${total.voice_messages}">0</div>
+                            <div class="stat-label"><i class="fas fa-microphone"></i> ${t('voiceMessages')}</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-number" data-count="${total.video_messages}">0</div>
+                            <div class="stat-label"><i class="fas fa-video"></i> ${t('videoMessages')}</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-number" data-count="${total.stickers}">0</div>
+                            <div class="stat-label"><i class="fas fa-face-smile"></i> ${t('stickers')}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide slide-users">
+                    <i class="fas fa-users slide-icon" style="color: #0f3460;"></i>
+                    <div class="big-label" style="margin-bottom: 50px; color: #0f3460;">${t('whoWroteMore')}</div>
+                    <div class="users-compare">
+                        <div class="user-bar">
+                            <div class="user-bar-fill" style="height: ${Math.max(user1Pct * 2.5, 80)}px; background: linear-gradient(180deg, rgba(102,126,234,0.9) 0%, rgba(118,75,162,0.9) 100%);">
+                                <span>${user1Pct}%</span>
+                            </div>
+                            <div class="user-name" style="color: #0f3460;">${user1}</div>
+                            <div class="user-count" style="color: #0f3460;">${user1Count.toLocaleString()}</div>
+                        </div>
+                        <div class="user-bar">
+                            <div class="user-bar-fill" style="height: ${Math.max(user2Pct * 2.5, 80)}px; background: linear-gradient(180deg, rgba(240,147,251,0.9) 0%, rgba(245,87,108,0.9) 100%);">
+                                <span>${user2Pct}%</span>
+                            </div>
+                            <div class="user-name" style="color: #0f3460;">${user2}</div>
+                            <div class="user-count" style="color: #0f3460;">${user2Count.toLocaleString()}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            if (user1Stats) {
+                const words1 = Object.entries(user1Stats.words).slice(0, 10);
+                slidesHTML += `
+                    <div class="slide slide-user1">
+                        <div class="user-section-title">${user1}</div>
+                        <div class="stats-row">
+                            <div class="stat-item">
+                                <div class="stat-number" data-count="${user1Stats.messages}">0</div>
+                                <div class="stat-label">${t('messages')}</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-number" data-count="${user1Stats.photos}">0</div>
+                                <div class="stat-label">${t('photos')}</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-number" data-count="${user1Stats.voice_messages}">0</div>
+                                <div class="stat-label">${t('voiceMessages')}</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-number" data-count="${user1Stats.stickers}">0</div>
+                                <div class="stat-label">${t('stickers')}</div>
+                            </div>
+                        </div>
+                        <div class="words-container" style="margin-top: 30px;">
+                            ${words1.map(([word, count], i) => `
+                                <div class="word-item ${i < 3 ? 'large' : (i < 6 ? 'medium' : 'small')}">
+                                    ${word}
+                                    <span style="opacity: 0.6; font-size: 0.8em;">×${count}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (user2Stats) {
+                const words2 = Object.entries(user2Stats.words).slice(0, 10);
+                slidesHTML += `
+                    <div class="slide slide-user2">
+                        <div class="user-section-title">${user2}</div>
+                        <div class="stats-row">
+                            <div class="stat-item">
+                                <div class="stat-number" data-count="${user2Stats.messages}">0</div>
+                                <div class="stat-label">${t('messages')}</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-number" data-count="${user2Stats.photos}">0</div>
+                                <div class="stat-label">${t('photos')}</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-number" data-count="${user2Stats.voice_messages}">0</div>
+                                <div class="stat-label">${t('voiceMessages')}</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-number" data-count="${user2Stats.stickers}">0</div>
+                                <div class="stat-label">${t('stickers')}</div>
+                            </div>
+                        </div>
+                        <div class="words-container" style="margin-top: 30px;">
+                            ${words2.map(([word, count], i) => `
+                                <div class="word-item ${i < 3 ? 'large' : (i < 6 ? 'medium' : 'small')}">
+                                    ${word}
+                                    <span style="opacity: 0.6; font-size: 0.8em;">×${count}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (total.forwards > 0) {
+                const fwdFrom = Object.entries(total.forwarded_from).slice(0, 6);
+                slidesHTML += `
+                    <div class="slide slide-forwards">
+                        <i class="fas fa-share slide-icon"></i>
+                        <div class="big-number" data-count="${total.forwards}">0</div>
+                        <div class="big-label">${t('forwardedMessages')}</div>
+                        <div class="big-sublabel" style="margin-bottom: 25px;">${t('forwardedFrom')}</div>
+                        <div class="words-container">
+                            ${fwdFrom.map(([name, count], i) => `
+                                <div class="word-item ${i < 2 ? 'large' : 'medium'}">
+                                    ${name}
+                                    <span style="opacity: 0.6; font-size: 0.8em;">×${count}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            const topWords = Object.entries(total.words).slice(0, 12);
+            slidesHTML += `
+                <div class="slide slide-words">
+                    <i class="fas fa-fire slide-icon" style="color: #065f46;"></i>
+                    <div class="big-label" style="margin-bottom: 30px; color: #065f46;">${t('topWords')}</div>
+                    <div class="words-container">
+                        ${topWords.map(([word, count], i) => `
+                            <div class="word-item ${i < 3 ? 'large' : (i < 7 ? 'medium' : 'small')}" style="color: #065f46;">
+                                ${word}
+                                <span style="opacity: 0.6; font-size: 0.8em;">×${count.toLocaleString()}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+
+            const weekdayShort = total.most_active_weekday ? t(total.most_active_weekday).substring(0, 3) : '';
+            const monthName = total.most_active_month ? t(total.most_active_month) : '';
+            slidesHTML += `
+                <div class="slide slide-time">
+                    <i class="fas fa-clock slide-icon" style="color: #7c2d12;"></i>
+                    <div class="big-label" style="color: #7c2d12;">${t('whenYouChatted')}</div>
+                    <div class="time-grid">
+                        <div class="time-card">
+                            <i class="fas fa-sun" style="color: #f59e0b;"></i>
+                            <div class="time-value" style="color: #7c2d12;">${total.most_active_hour || 0}:00</div>
+                            <div class="time-label" style="color: #7c2d12;">${t('peakHour')}</div>
+                        </div>
+                        <div class="time-card">
+                            <i class="fas fa-calendar-day" style="color: #3b82f6;"></i>
+                            <div class="time-value" style="color: #7c2d12;">${weekdayShort}</div>
+                            <div class="time-label" style="color: #7c2d12;">${t('activeDay')}</div>
+                        </div>
+                        <div class="time-card">
+                            <i class="fas fa-calendar" style="color: #10b981;"></i>
+                            <div class="time-value" style="color: #7c2d12;">${monthName}</div>
+                            <div class="time-label" style="color: #7c2d12;">${t('activeMonth')}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            slidesHTML += `
+                <div class="slide slide-finale">
+                    <div class="finale-title">${t('yourYearWas', { year: stats.year })}</div>
+                    <div class="finale-stats">
+                        <div class="finale-stat">
+                            <div class="finale-stat-num">${total.messages.toLocaleString()}</div>
+                            <div class="finale-stat-label">${t('messages')}</div>
+                        </div>
+                        <div class="finale-stat">
+                            <div class="finale-stat-num">${total.photos.toLocaleString()}</div>
+                            <div class="finale-stat-label">${t('photos')}</div>
+                        </div>
+                        <div class="finale-stat">
+                            <div class="finale-stat-num">${total.voice_messages.toLocaleString()}</div>
+                            <div class="finale-stat-label">${t('voiceMessages')}</div>
+                        </div>
+                        <div class="finale-stat">
+                            <div class="finale-stat-num">${total.calls.toLocaleString()}</div>
+                            <div class="finale-stat-label">${t('calls')}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            slidesContainer.innerHTML = slidesHTML;
+
+            const slides = document.querySelectorAll('.slide');
+            totalSlides = slides.length;
+            totalSlidesEl.textContent = totalSlides;
+        }
+
+        function updateProgress() {
+            progress.style.width = `${(currentSlide / totalSlides) * 100}%`;
+            currentSlideEl.textContent = currentSlide;
+            prevBtn.disabled = currentSlide === 1;
+            nextBtn.disabled = currentSlide === totalSlides;
+        }
+
+        function animateNumbers(slide) {
+            slide.querySelectorAll('[data-count]').forEach(el => {
+                const target = parseInt(el.dataset.count);
+                const duration = 1500;
+                const startTime = performance.now();
+
+                function update(currentTime) {
+                    const elapsed = currentTime - startTime;
+                    const p = Math.min(elapsed / duration, 1);
+                    const eased = 1 - Math.pow(1 - p, 3);
+                    el.textContent = Math.floor(target * eased).toLocaleString();
+                    if (p < 1) requestAnimationFrame(update);
+                }
+                requestAnimationFrame(update);
+            });
+        }
+
+        function showSlide(index) {
+            const slides = document.querySelectorAll('.slide');
+            slides.forEach((slide, i) => {
+                if (i === index - 1) {
+                    slide.classList.add('active');
+                    gsap.fromTo(slide.children,
+                        { opacity: 0, y: 50 },
+                        { opacity: 1, y: 0, duration: 0.8, stagger: 0.15, ease: "power3.out" }
+                    );
+                    animateNumbers(slide);
+
+                    if (index === totalSlides) {
+                        setTimeout(() => confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } }), 500);
+                    }
+                } else {
+                    slide.classList.remove('active');
+                }
+            });
+            updateProgress();
+        }
+
+        function nextSlide() { if (currentSlide < totalSlides) { currentSlide++; showSlide(currentSlide); } }
+        function prevSlide() { if (currentSlide > 1) { currentSlide--; showSlide(currentSlide); } }
+
+        nextBtn.addEventListener('click', nextSlide);
+        prevBtn.addEventListener('click', prevSlide);
+
+        document.addEventListener('keydown', (e) => {
+            if (settingsModal.classList.contains('active')) return;
+            if (!recapContainer.classList.contains('active')) return;
+            if (e.key === 'ArrowRight' || e.key === ' ') nextSlide();
+            else if (e.key === 'ArrowLeft') prevSlide();
+        });
+
+        let touchStartX = 0;
+        document.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; });
+        document.addEventListener('touchend', (e) => {
+            if (!recapContainer.classList.contains('active')) return;
+            const diff = touchStartX - e.changedTouches[0].clientX;
+            if (Math.abs(diff) > 50) { diff > 0 ? nextSlide() : prevSlide(); }
+        });
+
+        function createParticles() {
+            const container = document.getElementById('particles-1');
+            if (!container) return;
+            container.innerHTML = '';
+            for (let i = 0; i < 50; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.opacity = Math.random() * 0.5 + 0.1;
+                container.appendChild(particle);
+                gsap.to(particle, {
+                    y: -200,
+                    x: (Math.random() - 0.5) * 100,
+                    opacity: 0,
+                    duration: 3 + Math.random() * 2,
+                    repeat: -1,
+                    delay: Math.random() * 2
+                });
+            }
+        }
+
+        function initSlideAnimation() {
+            createParticles();
+            const introYear = document.querySelector('.slide.active .intro-year');
+            if (introYear) {
+                gsap.fromTo(introYear, { scale: 0, rotation: -180 }, { scale: 1, rotation: 0, duration: 1.2, ease: "elastic.out(1, 0.5)" });
+            }
+            const introElements = document.querySelectorAll('.slide.active .intro-title, .slide.active .intro-chat');
+            if (introElements.length) {
+                gsap.fromTo(introElements, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.8, delay: 0.5, stagger: 0.2 });
+            }
+        }
+
+        const langBtn = document.getElementById('lang-btn');
+        langBtn.addEventListener('click', toggleLanguage);
+
+        updateUI();
+        loadSettings();
+    </script>
+</body>
+</html>
