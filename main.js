@@ -333,10 +333,33 @@ function registerIpc() {
     handle('app:info', () => ({ version: pkg.version, platform: process.platform }));
 }
 
+/**
+ * `Chat Recap.exe --selftest`: checks that the packaged app can load the native inference runtime and both
+ * models, without opening a window. Writes selftest.json into the data folder and exits (code 0 = passed).
+ */
+async function selfTest() {
+    const out = path.join(app.getPath('userData'), 'selftest.json');
+    const texts = ['ура, я так счастлива, спасибо тебе огромное', 'как же меня всё бесит, ненавижу этот день', 'созвон перенесли на среду'];
+    const items = texts.map((t, i) => ({ key: `s${i}`, tk: `s${i}`, t }));
+    let result;
+    try {
+        const scores = await mood.scoreItems({ items, cacheDir: store.modelsDir });
+        const s = items.map((it) => scores.get(it.tk).s);
+        const ok = s[0][0] > s[0][2] && s[1][2] > s[1][0] && s[2][1] > 0.4;
+        result = { ok, version: pkg.version, packaged: app.isPackaged, platform: process.platform, sentiment: s };
+    } catch (err) {
+        result = { ok: false, version: pkg.version, packaged: app.isPackaged, error: String((err && err.stack) || err) };
+    }
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, JSON.stringify(result, null, 2));
+    app.exit(result.ok ? 0 : 1);
+}
+
 app.whenReady().then(() => {
     store = createStore({ dir: app.getPath('userData'), safeStorage });
     tg = createTelegram({ store, emit, appVersion: pkg.version });
     registerIpc();
+    if (process.argv.includes('--selftest')) return selfTest();
     createWindow();
     app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) createWindow();

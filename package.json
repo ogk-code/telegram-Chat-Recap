@@ -8,10 +8,10 @@
     "dev": "electron . --dev",
     "test": "node test/run.js",
     "shots": "electron scripts/shots.js shots",
-    "build": "electron-builder",
-    "build:win": "electron-builder --win",
-    "build:linux": "electron-builder --linux",
-    "build:mac": "electron-builder --mac"
+    "build": "electron-builder --publish never",
+    "build:win": "electron-builder --win --publish never",
+    "build:linux": "electron-builder --linux --publish never",
+    "build:mac": "electron-builder --mac --publish never"
   },
   "build": {
     "appId": "com.chatrecap.app",
@@ -29,17 +29,46 @@
       "preload.js",
       "src/**",
       "renderer/**",
-      "package.json"
+      "package.json",
+      "!**/*.map",
+      "!node_modules/onnxruntime-web/**",
+      "!node_modules/@huggingface/transformers/dist/*.web.*",
+      "!node_modules/@huggingface/transformers/dist/transformers.js",
+      "!node_modules/@huggingface/transformers/dist/transformers.min.js",
+      "!node_modules/@huggingface/transformers/dist/*.wasm",
+      "!node_modules/onnxruntime-node/bin/**/libonnxruntime_providers_cuda.so",
+      "!node_modules/onnxruntime-node/bin/**/libonnxruntime_providers_tensorrt.so"
     ],
     "win": {
-      "target": "portable"
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v*/{darwin,linux}/**",
+        "!node_modules/onnxruntime-node/bin/napi-v*/win32/arm64/**"
+      ]
     },
     "linux": {
-      "target": "AppImage"
+      "target": "AppImage",
+      "category": "Utility",
+      "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v*/{darwin,win32}/**",
+        "!node_modules/onnxruntime-node/bin/napi-v*/linux/arm64/**"
+      ]
     },
     "mac": {
-      "target": "dmg"
-    }
+      "target": "dmg",
+      "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v*/{linux,win32}/**"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "artifactName": "Chat-Recap-${version}-${os}-${arch}.${ext}"
   },
   "devDependencies": {
     "electron": "^45.6.2",
@@ -53,5 +82,6 @@
     "canvas-confetti": "^1.9.4",
     "qrcode": "^1.5.4",
     "telegram": "^2.26.22"
-  }
+  },
+  "license": "MIT"
 }
