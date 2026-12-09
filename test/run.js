@@ -140,6 +140,27 @@ test('sync: full download, cache hit, incremental head, resume after failure', a
     fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('analyzer: calls recap (who, how long, direction, missed)', () => {
+    const a = createAnalyzer({ year: YEAR });
+    const call = (i, d, o, du, extra = {}) => ({ i, d, f: o ? 'me' : 'x', o, k: 'call', c: { du, v: 0, m: 0, ...extra } });
+    a.add({ id: '1', title: 'Ann', type: 'user', scope: 'full', names: {} }, [
+        call(1, ts(2, 3, 21), 1, 3600),
+        call(2, ts(2, 3, 23), 0, 600, { v: 1 }),
+        call(3, ts(4, 9, 2), 0, 0, { m: 1 }),
+    ]);
+    a.add({ id: '2', title: 'Bob', type: 'user', scope: 'full', names: {} }, [call(4, ts(2, 10, 21), 1, 120), call(5, ts(5, 1, 9), 1, 0, { m: 1 })]);
+    const k = a.finish().calls;
+    assert.deepStrictEqual([k.n, k.answered, k.dur, k.avg, k.median], [5, 3, 4320, 1440, 600]);
+    assert.deepStrictEqual([k.video, k.videoDur, k.missed], [1, 600, 2]);
+    assert.deepStrictEqual(k.made, { n: 3, dur: 3720, missed: 1 });
+    assert.deepStrictEqual(k.got, { n: 2, dur: 600, missed: 1 });
+    assert.deepStrictEqual(k.people.map((p) => [p.title, p.n, p.dur, p.longest]), [['Ann', 3, 4200, 3600], ['Bob', 2, 120, 120]]);
+    assert.strictEqual(k.peopleCount, 2);
+    assert.deepStrictEqual([k.longest.chat, k.longest.dur, k.top.length], ['Ann', 3600, 3]);
+    assert.deepStrictEqual([k.peakMonth, k.peakHour, k.activeDays, k.night], [2, 21, 2, 0]);
+    assert.deepStrictEqual([k.busiest.dur, k.busiest.n, k.months[2], k.monthsN[4]], [4200, 2, 4320, 1]);
+});
+
 test('analyzer: written and forwarded are counted apart', () => {
     const a = createAnalyzer({ year: 2025, stopWords: [], now: new Date(2025, 11, 31) });
     const d = Math.floor(new Date(2025, 4, 5, 12).getTime() / 1000);

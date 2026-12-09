@@ -230,6 +230,92 @@ function dateParts(d, year) {
     };
 }
 
+/**
+ * Everything the calls recap shows, from a list of calls: { d, du, v, m, o, id, title, p (dateParts) }.
+ * A call counts as "answered" when it has a duration; `m` marks the ones nobody picked up (or busy).
+ */
+function callStats(list, year) {
+    const side = () => ({ n: 0, dur: 0, missed: 0 });
+    const out = {
+        n: 0,
+        dur: 0,
+        answered: 0,
+        avg: 0,
+        median: 0,
+        video: 0,
+        videoDur: 0,
+        missed: 0,
+        made: side(), // I called
+        got: side(), // they called me; `missed` here = calls I did not pick up
+        months: new Array(12).fill(0), // seconds
+        monthsN: new Array(12).fill(0),
+        hours: new Array(24).fill(0), // answered calls by starting hour
+        wd: new Array(7).fill(0), // seconds
+        night: 0, // answered calls started between 00:00 and 05:00
+        activeDays: 0,
+        busiest: null,
+        peakMonth: null,
+        peakHour: null,
+        longest: null,
+        top: [],
+        people: [],
+    };
+    const days = new Map();
+    const people = new Map();
+    const durations = [];
+    for (const c of list) {
+        const dir = c.o ? out.made : out.got;
+        let person = people.get(c.id);
+        if (!person) people.set(c.id, (person = { id: c.id, title: c.title, n: 0, dur: 0, made: 0, got: 0, missed: 0, longest: 0 }));
+        out.n++;
+        dir.n++;
+        person.n++;
+        person[c.o ? 'made' : 'got']++;
+        if (c.v) out.video++;
+        if (c.m) {
+            out.missed++;
+            dir.missed++;
+            person.missed++;
+        }
+        out.monthsN[c.p.month]++;
+        if (!(c.du > 0)) continue;
+        out.answered++;
+        out.dur += c.du;
+        dir.dur += c.du;
+        person.dur += c.du;
+        person.longest = Math.max(person.longest, c.du);
+        if (c.v) out.videoDur += c.du;
+        durations.push(c.du);
+        out.months[c.p.month] += c.du;
+        out.hours[c.p.hour]++;
+        out.wd[c.p.wd] += c.du;
+        if (c.p.hour < 5) out.night++;
+        const day = days.get(c.p.doy) || { doy: c.p.doy, dur: 0, n: 0 };
+        day.dur += c.du;
+        day.n++;
+        days.set(c.p.doy, day);
+    }
+    if (out.answered) {
+        out.avg = Math.round(out.dur / out.answered);
+        out.median = Math.round(median(durations));
+        out.peakMonth = out.months.indexOf(Math.max(...out.months));
+        out.peakHour = out.hours.indexOf(Math.max(...out.hours));
+    }
+    out.activeDays = days.size;
+    for (const day of days.values()) if (!out.busiest || day.dur > out.busiest.dur) out.busiest = { ...day, date: doyToDate(year, day.doy) };
+    out.top = list
+        .filter((c) => c.du > 0)
+        .sort((a, b) => b.du - a.du)
+        .slice(0, 5)
+        .map((c) => ({ dur: c.du, id: c.id, chat: c.title, d: c.d, video: c.v ? 1 : 0 }));
+    out.longest = out.top[0] || null;
+    out.people = Array.from(people.values())
+        .sort((a, b) => b.dur - a.dur || b.n - a.n)
+        .slice(0, 10);
+    out.peopleCount = Array.from(people.values()).filter((p) => p.dur > 0).length;
+    return out;
+}
+
 function doyToDate(year, doy) {
     const dt = new Date(Date.UTC(year, 0, 1 + doy));
     return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
@@ -274,7 +360,7 @@ function createAnalyzer({ year, stopWords = [], detail = false, now = new Date()
     const me = new Bucket(stop);
     const totalDays = new Array(366).fill(0);
     const chats = [];
-    const calls = { n: 0, dur: 0, video: 0, missed: 0, longest: null };
+    const callLog = [];
     const myReplies = [];
     const rxGiven = new Map(); // reactions I left, on anyone's messages
     let received = 0;
@@ -313,11 +399,7 @@ function createAnalyzer({ year, stopWords = [], detail = false, now = new Date()
                 const du = (m.c && m.c.du) || 0;
                 c.calls.n++;
                 c.calls.dur += du;
-                calls.n++;
-                calls.dur += du;
-                if (m.c && m.c.v) calls.video++;
-                if (m.c && m.c.m) calls.missed++;
-                if (!calls.longest || du > calls.longest.dur) calls.longest = { dur: du, chat: chat.title, d: m.d };
+                callLog.push({ d: m.d, du, v: m.c && m.c.v ? 1 : 0, m: m.c && m.c.m ? 1 : 0, o: m.o ? 1 : 0, id: chat.id, title: chat.title, p });
                 continue;
             }
 
@@ -454,7 +536,7 @@ function createAnalyzer({ year, stopWords = [], detail = false, now = new Date()
             totals,
             me: meJson,
             totalDays,
-            calls,
+            calls: callStats(callLog, year),
             topPeople,
             topGroups: groups.filter((c) => c.mine > 0).slice(0, 8).map(chatCard),
             monthly,
@@ -503,7 +585,7 @@ function createAnalyzer({ year, stopWords = [], detail = false, now = new Date()
             },
             all,
             senders: senders.slice(0, 12),
-            calls: { ...c.calls, longest: calls.longest, video: calls.video, missed: calls.missed },
+            calls: callStats(callLog, year),
             reply: c.reply,
             init: { mine: c.initMine, theirs: c.initTheirs },
             card: chatCard(c),
@@ -513,4 +595,4 @@ function createAnalyzer({ year, stopWords = [], detail = false, now = new Date()
     return { add, finish, finishChat };
 }
 
-module.exports = { createAnalyzer, MEDIA_KINDS, daysElapsed, doyToDate };
+module.exports = { createAnalyzer, callStats, MEDIA_KINDS, daysElapsed, doyToDate };

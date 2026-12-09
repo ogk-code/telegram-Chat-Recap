@@ -44,6 +44,11 @@ app.on('browser-window-created', (_e, win) => {
                 return n;
             };
             console.log('account slides:', await shootDeck('a'));
+            await js(`__recap.openCalls()`);
+            await sleep(900);
+            console.log('calls slides:', await shootDeck('k'));
+            await js(`document.querySelector('[data-deck="close"]').click()`);
+            await sleep(600);
             await js(`__recap.openHub()`);
             await sleep(400);
             await snap('b-hub');

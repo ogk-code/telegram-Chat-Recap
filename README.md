@@ -97,3 +97,11 @@ Forwards count as sent messages, but never as your words, media, emoji or mood. 
 (written / forwarded), and "who talks more" compares written messages only.
 
 Emoji are drawn with bundled [Twemoji](https://github.com/jdecked/twemoji) pictures (graphics CC-BY 4.0), so they look the same everywhere and do not need an emoji font.
+
+## Music
+
+The recap plays a soundtrack that is synthesised on the fly with Web Audio (`renderer/music.js`): there are no audio files and nothing to license. The arrangement follows the slides: a quiet opening, a softer minor loop on the mood slides, the full groove for the finale. The "♪ Music" button in the deck (or the `M` key) mutes it; the choice is remembered.
+
+## Calls recap
+
+One-to-one Telegram calls get their own deck (the "Calls" slide in the main recap, or the first card in "Chats"): total time, who you talked to and for how long, the longest calls, usual hours and weekdays, month by month, who calls whom and missed calls. Each private chat recap has a calls slide too. Group calls are not included.

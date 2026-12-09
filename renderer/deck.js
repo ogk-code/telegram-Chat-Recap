@@ -20,6 +20,7 @@
                     ${canShare ? `<button class="chip-btn" data-deck="share">${t('share.button')}</button>` : ''}
                     <button class="chip-btn" data-deck="hub">${t('deck.chats')}</button>
                     <button class="chip-btn" data-deck="play"></button>
+                    <button class="chip-btn" data-deck="music"></button>
                     <button class="chip-btn" data-deck="shot">${t('savePng')}</button>
                 </div>
                 <div class="deck-stage">
@@ -56,6 +57,8 @@
         root.addEventListener('keydown', onRowKey);
         document.addEventListener('keydown', onKey);
         updatePlayButton();
+        updateMusicButton();
+        window.Music.start();
         show(Math.min(startIndex, slides.length - 1));
         state.raf = requestAnimationFrame(tick);
         window.UI.paintAvatars();
@@ -66,6 +69,23 @@
         cancelAnimationFrame(state.raf);
         document.removeEventListener('keydown', onKey);
         state = null;
+        window.Music.stop(); // fades out; reopening a deck right away cancels it
+    }
+
+    function updateMusicButton() {
+        const btn = state.root.querySelector('[data-deck="music"]');
+        const on = window.Music.enabled();
+        btn.textContent = `♪ ${t(on ? 'deck.musicOn' : 'deck.musicOff')}`;
+        btn.classList.toggle('off', !on);
+        btn.setAttribute('aria-pressed', String(on));
+    }
+
+    /** Arrangement per slide: quiet opening, softer minor loop on the mood slides, everything in for the finale. */
+    function musicScene(index) {
+        if (index === state.slides.length - 1) return { level: 3, mood: 'bright' };
+        if (index === 0) return { level: 1, mood: 'bright' };
+        if (/mood|emotions|warm/.test(state.slides[index].id)) return { level: 1, mood: 'calm' };
+        return { level: 2, mood: 'bright' };
     }
 
     function updatePlayButton() {
@@ -138,6 +158,7 @@
                 window.confetti({ particleCount: 140, spread: 90, origin: { y: 0.65 }, colors: ['#c6ff3d', '#ff4b3e', '#7b5cff', '#ffffff', '#2aabee'] });
             }, 450);
         }
+        window.Music.scene(musicScene(index));
         if (state.onIndex) state.onIndex(index);
     }
 
@@ -197,6 +218,12 @@
             updatePlayButton();
             return;
         }
+        if (action === 'music') {
+            window.Music.toggle();
+            window.Music.scene(musicScene(state.index));
+            updateMusicButton();
+            return;
+        }
         if (state.onAction) state.onAction(action);
     }
 
@@ -232,6 +259,7 @@
         } else if (e.key === 'Home') show(0);
         else if (e.key === 'End') show(state.slides.length - 1);
         else if (e.key === 'p' || e.key === 'з') act('play');
+        else if (e.key === 'm' || e.key === 'ь') act('music');
         else if (e.key === 'Escape') act('close');
     }
 

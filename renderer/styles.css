@@ -212,9 +212,10 @@ label input, label textarea { color: var(--fg); font-weight: 400; font-size: 1re
 .deck-progress b { display: block; height: 100%; background: #fff; transform-origin: left; transform: scaleX(0); }
 .deck-top { position: absolute; z-index: 5; top: 28px; left: 20px; right: 20px; display: flex; gap: 0.5rem; }
 .deck-top .chip-btn { background: rgba(0, 0, 0, 0.32); color: #fff; }
+.deck-top .chip-btn.off { opacity: 0.6; text-decoration: line-through; }
 .deck-top .chip-btn:hover { background: rgba(0, 0, 0, 0.55); }
 .deck-stage { position: absolute; inset: 0; cursor: pointer; }
-body.shooting .deck-progress, body.shooting .deck-top, body.shooting #toast, body.shooting #overlay, body.shooting .hint, body.shooting .finale-side, body.shooting .note { visibility: hidden; }
+body.shooting .deck-progress, body.shooting .deck-top, body.shooting #toast, body.shooting #overlay, body.shooting .hint, body.shooting .finale-side, body.shooting .note, body.shooting .no-shot { visibility: hidden; }
 body.shooting .spot > .btn { visibility: hidden; }
 /* Slides sent to someone else never carry quoted message text. */
 body.sharing .quote { display: none; }
@@ -426,3 +427,7 @@ body.no-motion *, body.no-motion *::before, body.no-motion *::after { animation:
 
 /* emoji pictures (see emoji.js) */
 img.emo { height: 1em; width: 1em; margin: 0 0.04em; vertical-align: -0.14em; display: inline-block; object-fit: contain; user-select: none; }
+
+.hub-card.hub-calls { outline: 2px solid color-mix(in srgb, var(--fg) 30%, transparent); }
+.hub-card.hub-calls > i { font-style: normal; font-size: 1.3rem; }
+.hero + .facts + .actions { margin-top: 2.5vh; }

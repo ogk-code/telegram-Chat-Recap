@@ -477,6 +477,23 @@
         if (stats.source === 'telegram') loadAvatars(['me', stats.chat.id, ...stats.senders.filter((x) => !x.isMe).map((x) => `u${x.id}`)]);
     }
 
+    function openCalls() {
+        if (!S.account || !S.account.calls.answered) return;
+        closeOverlay();
+        S.screen = 'deck';
+        S.deckStats = { ...S.account, kind: 'calls' };
+        window.Deck.open({
+            canShare: S.status.authorized,
+            slides: window.Slides.callsDeck(S.account),
+            backLabel: t('deck.back'),
+            shotName: `chat-recap-${S.account.year}-calls`,
+            onClose: () => openAccount(S.account, S.accountIndex),
+            onOpenChat: () => {},
+            onAction: deckAction,
+        });
+        if (S.account.source === 'telegram') loadAvatars(['me', ...S.account.calls.people.map((p) => p.id)]);
+    }
+
     async function openChat(id) {
         closeOverlay();
         try {
@@ -507,6 +524,13 @@
             `<div class="sheet hub">
                 <div class="sheet-head"><div><h2>${t('hub.title')}</h2><p class="muted">${t('hub.sub')}</p></div><input type="search" id="hub-search" placeholder="${t('hub.search')}"><button class="chip-btn" data-act="close-overlay">✕</button></div>
                 <div class="hub-grid">
+                    ${
+                        S.account.calls.answered
+                            ? `<button class="hub-card hub-calls" data-act="open-calls" data-title="${esc(t('hub.calls').toLowerCase())}">
+                            <i>☎</i><span><b>${t('hub.calls')}</b><small>${esc(window.UI.duration(S.account.calls.dur))}</small></span><em>${S.account.calls.answered}</em>
+                        </button>`
+                            : ''
+                    }
                     ${chats
                         .map(
                             (c, i) => `
@@ -529,6 +553,7 @@
 
     function deckAction(action) {
         if (action === 'hub') openHub();
+        else if (action === 'calls') openCalls();
         else if (action === 'share') openShare();
     }
 
@@ -537,6 +562,9 @@
         const footer = t('share.footer');
         if (s.kind === 'chat') {
             return { title: `${s.chat.title} · ${s.year}`, text: t('share.lineChat', { total: num(s.totals.total), days: num(s.all.activeDays) }), footer };
+        }
+        if (s.kind === 'calls') {
+            return { title: `Chat Recap ${s.year} · ${t('calls.kicker')}`, text: `${window.UI.duration(s.calls.dur)} · ${num(s.calls.answered)} ${window.I18N.plural(s.calls.answered, 'p.calls')}`, footer };
         }
         return {
             title: `Chat Recap ${s.year}`,
@@ -689,6 +717,7 @@
         import: () => openOffline('import:pick', S.settings.year),
         demo: () => openOffline('demo:build', { year: S.settings.year, lang: window.I18N.lang }),
         'retry-dialogs': goPicker,
+        'open-calls': openCalls,
         build,
         stop: () => call('recap:cancel'),
         async logout() {
@@ -816,5 +845,5 @@
     })();
 
     // Used by scripts/shots.js to drive the UI in automated screenshots.
-    window.__recap = { S, openOffline, openChat, openHub, openSettings, renderShare, renderProgress, onProgress };
+    window.__recap = { S, openOffline, openChat, openCalls, openHub, openSettings, renderShare, renderProgress, onProgress };
 })();

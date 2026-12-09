@@ -78,7 +78,7 @@
             .join('')}</div>`;
     }
 
-    function rank(items, { open = false } = {}) {
+    function rank(items, { open = false, fmt = num } = {}) {
         const max = Math.max(1, ...items.map((i) => i.value));
         return `<ol class="rank" data-a>${items
             .map(
@@ -88,7 +88,7 @@
                     ${avatar(it.id, it.title)}
                     <span class="who"><b>${esc(it.title)}</b>${it.sub ? `<small>${it.sub}</small>` : ''}</span>
                     <span class="meter"><i style="--v:${(it.value / max).toFixed(3)}"></i></span>
-                    <span class="val">${num(it.value)}</span>
+                    <span class="val">${fmt(it.value)}</span>
                 </li>`
             )
             .join('')}</ol>`;
@@ -447,6 +447,21 @@
             );
         }
 
+        if (s.calls.answered >= 3) {
+            const big = bigDuration(s.calls.dur);
+            add(
+                'calls',
+                't-blue',
+                hero({ kicker: t('calls.kicker'), value: count(big.value), unit: big.unit, lead: callsLead(s.calls) }) +
+                    facts([
+                        s.calls.people[0] && { value: esc(s.calls.people[0].title), label: t('calls.most'), sub: duration(s.calls.people[0].dur) },
+                        { value: duration(s.calls.avg), label: t('calls.avg') },
+                        s.calls.longest && { value: duration(s.calls.longest.dur), label: t('voice.longest'), sub: esc(t('with', { name: s.calls.longest.chat })) },
+                    ]) +
+                    `<div class="actions no-shot" data-a><button class="btn" data-action="calls">${t('calls.open')}</button></div>`
+            );
+        }
+
         if (me.topWords.length >= 8) {
             add(
                 'words',
@@ -573,6 +588,141 @@
         return slides;
     }
 
+    // ---- calls deck ---------------------------------------------------------------------------
+
+    const callsLead = (k) => t('calls.lead', { n: num(k.answered), calls: plural(k.answered, 'p.calls'), people: num(k.peopleCount), who: plural(k.peopleCount, 'p.peopleWith') });
+
+    function valueBars(values, fmt) {
+        const max = Math.max(1, ...values);
+        const peak = values.indexOf(Math.max(...values));
+        return `<div class="bars bars-mood" data-a>${values
+            .map((v, i) => `<div class="bar ${i === peak ? 'peak' : ''} ${v ? '' : 'nil'}"><em>${v ? fmt(v) : ''}</em><i style="--v:${(v / max).toFixed(3)}"></i><span>${esc(monthName(i, 'short'))}</span></div>`)
+            .join('')}</div>`;
+    }
+
+    /** A separate recap of one-to-one calls for the whole account. */
+    function callsDeck(s) {
+        const k = s.calls;
+        const slides = [];
+        const add = (id, theme, html) => slides.push({ id, theme, html });
+        const hours = (sec) => (sec >= 3600 ? `${Math.round(sec / 3600)} ${t('u.h')}` : `${Math.max(1, Math.round(sec / 60))} ${t('u.min')}`);
+        const big = bigDuration(k.dur);
+
+        add(
+            'calls-intro',
+            't-blue',
+            hero({ kicker: t('calls.kicker'), value: count(big.value), unit: big.unit, lead: callsLead(k) }) +
+                facts([
+                    { value: duration(k.avg), label: t('calls.avg'), sub: t('calls.median', { time: duration(k.median) }) },
+                    { value: num(k.activeDays), label: t('calls.days') },
+                    k.video > 0 && { value: duration(k.videoDur), label: t('calls.videoN', { n: num(k.video) }) },
+                    k.n > k.answered && { value: num(k.n - k.answered), label: t('calls.failed') },
+                ])
+        );
+
+        const people = k.people.filter((p) => p.dur > 0);
+        if (people.length >= 2) {
+            add(
+                'calls-people',
+                't-violet',
+                `<div class="kicker" data-a>${t('calls.people.kicker')}</div>
+                <h2 data-a>${t('calls.people.title', { name: `<mark>${esc(people[0].title)}</mark>` })}</h2>
+                ${rank(
+                    people.slice(0, 7).map((p) => ({ id: p.id, title: p.title, value: p.dur, sub: `${num(p.n)} ${plural(p.n, 'p.calls')} · ${t('calls.upTo', { time: duration(p.longest) })}` })),
+                    { fmt: duration }
+                )}
+                <div class="note" data-a>${t('calls.people.note', { pct: pct(people[0].dur, k.dur), name: esc(people[0].title) })}</div>`
+            );
+        }
+
+        if (k.longest) {
+            const top = k.longest;
+            add(
+                'calls-long',
+                't-night',
+                hero({ kicker: t('calls.long.kicker'), value: esc(duration(top.dur)), small: true, lead: esc(t('calls.long.lead', { name: top.chat, date: tsLabel(top.d) })) }) +
+                    facts(k.top.slice(1, 5).map((c) => ({ value: duration(c.dur), label: esc(c.chat), sub: esc(tsLabel(c.d)) })))
+            );
+        }
+
+        if (k.answered >= 5) {
+            const peakWd = k.wd.indexOf(Math.max(...k.wd));
+            add(
+                'calls-time',
+                't-ink',
+                `<div class="cols">
+                    <div class="col-fit">${clock(k.hours)}</div>
+                    <div class="col">
+                        <div class="kicker" data-a>${t('calls.time.kicker')}</div>
+                        <div class="mega mega-s" data-a>${String(k.peakHour).padStart(2, '0')}:00</div>
+                        <div class="lead" data-a>${t('calls.time.lead', { day: esc(weekdayName(peakWd, 'long')) })}</div>
+                        ${weekdays(k.wd)}
+                        ${k.night ? `<div class="note" data-a>${t('calls.time.night', { n: num(k.night) })}</div>` : ''}
+                    </div>
+                </div>`
+            );
+        }
+
+        if (k.months.filter(Boolean).length >= 2) {
+            add(
+                'calls-months',
+                't-forest',
+                `<div class="kicker" data-a>${t('calls.months.kicker')}</div>
+                <h2 data-a>${t('calls.months.title', { month: `<mark>${esc(monthName(k.peakMonth))}</mark>` })}</h2>
+                ${valueBars(k.months, hours)}
+                ${facts([
+                    { value: duration(k.months[k.peakMonth]), label: t('calls.months.peak', { n: num(k.monthsN[k.peakMonth]) }) },
+                    k.busiest && { value: esc(dayLabel(s.year, k.busiest.doy)), label: t('calls.busiest'), sub: `${duration(k.busiest.dur)} · ${num(k.busiest.n)} ${plural(k.busiest.n, 'p.calls')}` },
+                ])}`
+            );
+        }
+
+        if (k.made.n && k.got.n) {
+            add(
+                'calls-dir',
+                't-coral',
+                `<div class="kicker" data-a>${t('calls.dir.kicker')}</div>
+                <h2 data-a>${t(k.made.n >= k.got.n ? 'calls.dir.you' : 'calls.dir.them')}</h2>
+                ${split({ value: k.made.n, label: t('calls.made') }, { value: k.got.n, label: t('calls.got') })}
+                ${facts([
+                    { value: duration(k.made.dur), label: t('calls.dir.madeDur') },
+                    { value: duration(k.got.dur), label: t('calls.dir.gotDur') },
+                    k.got.missed > 0 && { value: num(k.got.missed), label: t('calls.dir.missedMine') },
+                    k.made.missed > 0 && { value: num(k.made.missed), label: t('calls.dir.missedTheirs') },
+                ])}`
+            );
+        }
+
+        add(
+            'calls-finale',
+            't-ink',
+            `<div class="finale">
+                <div class="card" data-a>
+                    <div class="card-top"><span>Chat Recap · ${t('calls.kicker')}</span><b>${s.year}</b></div>
+                    <div class="card-who">${avatar('me', s.meName || 'Me', 'ava-m')}<div><b>${esc(s.meName || '')}</b><small>${callsLead(k)}</small></div></div>
+                    <div class="card-grid">
+                        <div><b>${num(big.value)}</b><span>${big.unit} ${t('calls.card.total')}</span></div>
+                        <div><b>${num(k.answered)}</b><span>${plural(k.answered, 'p.calls')}</span></div>
+                        <div><b>${duration(k.avg)}</b><span>${t('calls.avg')}</span></div>
+                        <div><b>${k.longest ? duration(k.longest.dur) : '—'}</b><span>${t('voice.longest')}</span></div>
+                        <div><b>${num(k.activeDays)}</b><span>${t('calls.days')}</span></div>
+                        <div><b>${k.peakHour == null ? '—' : `${String(k.peakHour).padStart(2, '0')}:00`}</b><span>${t('calls.peakHour')}</span></div>
+                    </div>
+                    ${people.length ? `<div class="card-top3">${people.slice(0, 3).map((p, i) => `<div><i>${i + 1}</i>${avatar(p.id, p.title, 'ava-s')}<span>${esc(p.title)}</span></div>`).join('')}</div>` : ''}
+                </div>
+                <div class="finale-side">
+                    <h2 data-a>${t('calls.finale.title')}</h2>
+                    <div class="lead" data-a>${t('calls.finale.lead')}</div>
+                    <div class="actions" data-a>
+                        <button class="btn" data-action="back">${t('deck.back')}</button>
+                        <button class="btn btn-ghost" data-action="shot">${t('savePng')}</button>
+                    </div>
+                </div>
+            </div>`
+        );
+        return slides;
+    }
+
     // ---- single chat deck ---------------------------------------------------------------------
 
     function senderName(sender) {
@@ -678,6 +828,24 @@
             );
         }
 
+        if (s.calls.answered >= 2) {
+            const k = s.calls;
+            const big = bigDuration(k.dur);
+            add(
+                'c-calls',
+                't-blue',
+                hero({ kicker: t('calls.kicker'), value: count(big.value), unit: big.unit, lead: t('calls.chat.lead', { n: num(k.answered), calls: plural(k.answered, 'p.calls') }) }) +
+                    facts([
+                        { value: duration(k.avg), label: t('calls.avg') },
+                        k.longest && { value: duration(k.longest.dur), label: t('voice.longest'), sub: esc(tsLabel(k.longest.d)) },
+                        k.video > 0 && { value: num(k.video), label: t('calls.video') },
+                        k.peakHour != null && { value: `${String(k.peakHour).padStart(2, '0')}:00`, label: t('calls.peakHour') },
+                    ]) +
+                    (k.made.n && k.got.n ? split({ value: k.made.n, label: t('calls.made') }, { value: k.got.n, label: t('calls.got') }) : '') +
+                    (k.missed ? `<div class="note" data-a>${t('calls.missed.note', { mine: num(k.got.missed), theirs: num(k.made.missed) })}</div>` : '')
+            );
+        }
+
         if (all.topWords.length >= 6) {
             const pair = isPrivate && senders.length === 2 && senders.every((x) => x.topWords.length >= 5);
             add(
@@ -764,5 +932,5 @@
         return slides;
     }
 
-    window.Slides = { accountDeck, chatDeck };
+    window.Slides = { accountDeck, chatDeck, callsDeck };
 })();
