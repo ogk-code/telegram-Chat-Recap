@@ -1,13 +1,11 @@
-Chat Recap 2 is a full rewrite: instead of importing an exported chat, the app signs in to Telegram and builds the recap of your year from the account itself.
+Chat Recap 2.1 adds a soundtrack and a separate recap of your calls.
 
-**What is new**
+**What is new in 2.1**
 
-- Sign in with a QR code or phone number (2FA supported); only the selected year is downloaded, and it is cached on disk
-- Account-wide recap plus a separate recap for every top chat
-- Written and forwarded messages are counted apart
-- Share the slides with a contact: as a scrollable slideshow (Telegram rich message) or as an album
-- Optional mood analysis with on-device AI models: mood index, the happiest and the saddest day, emotions, topics, the warmest chats
-- English and Russian, PNG export, demo mode, Telegram Desktop export import still works
+- Calls recap: a dedicated deck for one-to-one Telegram calls — total time, who you talked to and for how long, the longest calls, usual hours and weekdays, month by month, who calls whom, missed calls. Private chat recaps get a calls slide too (group calls are not included)
+- Music: a soundtrack synthesised on the fly that follows the slides; mute it with the "♪ Music" button or the `M` key
+
+Calls are already in the cache from 2.0, so nothing has to be downloaded again: just rebuild the recap.
 
 **Download**
 
